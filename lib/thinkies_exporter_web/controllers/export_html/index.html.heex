@@ -1,0 +1,42 @@
+<div class="min-h-screen flex items-center justify-center p-4" data-theme="silk">
+  <div class="card w-full max-w-md bg-base-100 shadow-xl">
+    <div class="card-body">
+      <h2 class="card-title text-2xl mb-4">Thinkies Exporter</h2>
+
+      <form>
+        <div class="form-control w-full mb-4">
+          <label class="label">
+            <span class="label-text">Access Token</span>
+          </label>
+          <input
+            type="text"
+            placeholder="Enter your access token"
+            class="input input-bordered w-full"
+            name="access_token"
+          />
+        </div>
+
+        <div class="form-control w-full mb-6">
+          <label class="label">
+            <span class="label-text">Space ID</span>
+          </label>
+          <input
+            type="text"
+            placeholder="Enter your space ID"
+            class="input input-bordered w-full"
+            name="space_id"
+          />
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-primary flex-1">
+            List Boards
+          </button>
+          <button type="button" class="btn btn-secondary flex-1">
+            Export All
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
