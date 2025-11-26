@@ -46,7 +46,7 @@ defmodule ThinkiesExporterWeb.ExportLive do
   end
 
   @impl true
-  def handle_event("toggle_select_all", params, socket) do
+  def handle_event("toggle_select_all", _params, socket) do
     select_all = not socket.assigns.select_all
 
     selected_boards =
@@ -112,7 +112,20 @@ defmodule ThinkiesExporterWeb.ExportLive do
     if length(selected_boards) == 0 do
       {:noreply, socket}
     else
-      send(self(), {:export_boards, selected_boards})
+      send(self(), {:export_boards, selected_boards, :json})
+      {:noreply, assign(socket, :exporting, true)}
+    end
+  end
+
+  @impl true
+  def handle_event("export_selected_csv", _params, socket) do
+    selected_indices = MapSet.to_list(socket.assigns.selected_boards)
+    selected_boards = Enum.map(selected_indices, fn index -> Enum.at(socket.assigns.boards, index) end)
+
+    if length(selected_boards) == 0 do
+      {:noreply, socket}
+    else
+      send(self(), {:export_boards, selected_boards, :csv})
       {:noreply, assign(socket, :exporting, true)}
     end
   end
@@ -155,7 +168,7 @@ defmodule ThinkiesExporterWeb.ExportLive do
   end
 
   @impl true
-  def handle_info({:export_boards, boards}, socket) do
+  def handle_info({:export_boards, boards, format}, socket) do
     access_token = socket.assigns.access_token
 
     thinkies_tasks =
@@ -185,21 +198,42 @@ defmodule ThinkiesExporterWeb.ExportLive do
     else
       thinkies = Enum.map(results, fn {:ok, thinkie} -> thinkie end)
 
-      case Exporter.export_to_json(thinkies) do
-        {:ok, json_string} ->
-          {:noreply,
-           socket
-           |> assign(:exporting, false)
-           |> push_event("download_json", %{
-             filename: "thinkies_export_#{DateTime.utc_now() |> DateTime.to_unix()}.json",
-             content: json_string
-           })}
+      case format do
+        :json ->
+          case Exporter.export_to_json(thinkies) do
+            {:ok, json_string} ->
+              {:noreply,
+               socket
+               |> assign(:exporting, false)
+               |> push_event("download_json", %{
+                 filename: "thinkies_export_#{DateTime.utc_now() |> DateTime.to_unix()}.json",
+                 content: json_string
+               })}
 
-        {:error, reason} ->
-          {:noreply,
-           socket
-           |> assign(:exporting, false)
-           |> assign(:error, "Failed to export: #{inspect(reason)}")}
+            {:error, reason} ->
+              {:noreply,
+               socket
+               |> assign(:exporting, false)
+               |> assign(:error, "Failed to export: #{inspect(reason)}")}
+          end
+
+        :csv ->
+          case Exporter.export_to_csv(thinkies) do
+            {:ok, csv_string} ->
+              {:noreply,
+               socket
+               |> assign(:exporting, false)
+               |> push_event("download_csv", %{
+                 filename: "thinkies_export_#{DateTime.utc_now() |> DateTime.to_unix()}.csv",
+                 content: csv_string
+               })}
+
+            {:error, reason} ->
+              {:noreply,
+               socket
+               |> assign(:exporting, false)
+               |> assign(:error, "Failed to export: #{inspect(reason)}")}
+          end
       end
     end
   end
@@ -207,7 +241,9 @@ defmodule ThinkiesExporterWeb.ExportLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen p-4" data-theme="silk" phx-hook="DownloadJSON" id="export-container">
+    <div phx-hook="DownloadJSON" id="json-download-hook" style="display: none;"></div>
+    <div phx-hook="DownloadCSV" id="csv-download-hook" style="display: none;"></div>
+    <div class="min-h-screen p-4" data-theme="silk">
       <div class="max-w-6xl mx-auto">
         <div class="card bg-base-100 shadow-xl mb-6">
           <div class="card-body">
@@ -253,6 +289,9 @@ defmodule ThinkiesExporterWeb.ExportLive do
                     List Boards
                   <% end %>
                 </button>
+              </div>
+
+              <div class="flex gap-2 mt-2">
                 <button
                   type="button"
                   class="btn btn-secondary flex-1"
@@ -263,7 +302,20 @@ defmodule ThinkiesExporterWeb.ExportLive do
                     <span class="loading loading-spinner"></span>
                     Exporting...
                   <% else %>
-                    Export Selected
+                    Export as JSON
+                  <% end %>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-accent flex-1"
+                  phx-click="export_selected_csv"
+                  disabled={@exporting || MapSet.size(@selected_boards) == 0}
+                >
+                  <%= if @exporting do %>
+                    <span class="loading loading-spinner"></span>
+                    Exporting...
+                  <% else %>
+                    Export as CSV
                   <% end %>
                 </button>
               </div>

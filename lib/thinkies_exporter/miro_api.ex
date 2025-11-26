@@ -31,7 +31,7 @@ defmodule ThinkiesExporter.MiroApi do
       {:error, reason}
   """
   def get_boards_on_space(access_token, space_id) do
-    url = "#{@base_url}/boards?project_id=#{space_id}"
+    url = "#{@base_url}/boards?project_id=#{space_id}&limit=50"
 
     headers = [
       {"Authorization", "Bearer #{access_token}"},
